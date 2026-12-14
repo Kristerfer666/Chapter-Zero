@@ -1,8 +1,29 @@
 # Project context
 
 This Unity project is my entry for **Tripothon S1.5 Game Jam: Chapter Zero**, hosted by Tripo AI.
-The game idea is not decided yet. Leaning toward an Inside-style 2.5D puzzle game for the
-Puzzle & Strategy track, possibly with a Chinese cultural-heritage theme (for the Better World Award).
+Inside-style 2.5D puzzle game for the **Puzzle & Strategy** track. No Chinese cultural theme.
+
+# Game concept
+
+- **Premise:** the main character signs up for what he thinks is a "simple" experiment. Staff fit him
+  with a device that "teleport-damages" him at set intervals.
+- **Core loop:** his goal is just a short walk through the facility. Every time the device fires, he is
+  teleported into a standalone puzzle world (not a parallel version of the facility). He must solve it
+  to survive, or he dies. Puzzles mix action and logic, like the small encounters in Inside.
+- **Climax:** he removes the device himself, attacks a guard and takes his gun. Shot targets get
+  teleported the same way he does, but the player never sees where they go. A short taste at the end,
+  not a combat system.
+- **Cliffhanger ending:** a tough guard arrives, restrains him, and shocks or knocks him out with a device
+  that also teleports him. It flashes through many teleport worlds/puzzles, leaving the player wondering
+  what comes next.
+
+Design notes:
+- Aim for ~5–6 polished puzzles, 30–60 s each. Same controls everywhere (move, jump, grab/interact),
+  one new idea per puzzle.
+- Dying restarts the current puzzle instantly.
+- The device's countdown is shown on the device itself (beeps, glow), not as a screen timer.
+- Ending flashes: keep under ~3 per second, avoid full-screen flicker, and show a photosensitivity
+  warning on the click-to-start screen.
 
 ## About me
 
