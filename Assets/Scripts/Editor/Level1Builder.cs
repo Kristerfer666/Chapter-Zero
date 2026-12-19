@@ -10,8 +10,10 @@ namespace ChapterZero.EditorTools
     // Grey boxes for Level 1. Every room is a closed box with the camera inside it (no cut edges in view).
     //   Prep room (x -8..4): clean white x-ray room, camera locked with a slight drift. Back-left door = where
     //   we came from, back-right door = where the scientist leaves.
-    //   Hall door (x 4.2): slides sideways into the wall. Only the story opens it.
-    //   Hall (x 4.4..30.4, 16 m deep, 9 m tall): dark until the old lights stutter on. Blood on the floor and door.
+    //   Hall door (x 4.2): double sliding door, the two leaves part into the wall. Only the story opens it.
+    //   A shadowed spot in the prep room throws a beam through the doorway that narrows as the door shuts.
+    //   Hall (x 4.4..30.4, 16 m deep, 9 m tall, bare): near-black until a dim fill light and a light around the
+    //   player stutter on. Blood on the floor and door.
     public static class Level1Builder
     {
         const string ScenePath = "Assets/Scenes/Level1.unity";
@@ -29,7 +31,6 @@ namespace ChapterZero.EditorTools
             Material corridorFloor = GetMaterial("Corridor Floor", new Color(0.28f, 0.28f, 0.27f), 0.25f);
             Material blood = GetMaterial("Blood", new Color(0.28f, 0.01f, 0.01f), 0.75f);
             Material panelGlow = GetMaterial("Light Panel", new Color(0.95f, 0.97f, 1f), 0.5f, 1.5f);
-            Material tubeGlow = GetMaterial("Light Tube", new Color(0.88f, 1f, 0.9f), 0.5f, 2f);
             Material playerMat = GetMaterial("Player", new Color(0.9f, 0.88f, 0.85f));
             Material scientistMat = GetMaterial("Scientist", new Color(0.75f, 0.86f, 0.92f));
             Material dark = GetMaterial("Dark", new Color(0.12f, 0.12f, 0.13f));
@@ -41,6 +42,10 @@ namespace ChapterZero.EditorTools
             RenderSettings.skybox = null;
             RenderSettings.ambientMode = AmbientMode.Flat;
             RenderSettings.ambientLight = new Color(0.45f, 0.47f, 0.5f);
+            // No sky reflections either: otherwise shiny surfaces still glow grey in the "dark".
+            RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom;
+            RenderSettings.customReflectionTexture = null;
+            RenderSettings.reflectionIntensity = 0f;
 
             // ---------------- Prep room: closed box, camera inside ----------------
             // Inside bounds x -8..4, height 4, depth z -11..4. Player walks on z = 0; camera sits at z -10.
@@ -57,7 +62,24 @@ namespace ChapterZero.EditorTools
             var panelB = Box(prep, "Light Panel B", new Vector3(0.5f, 3.97f, 1.2f), new Vector3(1.6f, 0.05f, 0.8f), panelGlow, false);
             Color prepLightColor = new Color(0.95f, 0.98f, 1f);
             Light prepLightA = PointLight(prep, "Prep Light A", new Vector3(-4.5f, 3.6f, 1f), prepLightColor, 4f, 7f);
-            Light prepLightB = PointLight(prep, "Prep Light B", new Vector3(0.5f, 3.6f, 1f), prepLightColor, 4f, 7f);
+            // Range stops short of the dividing wall: these lights cast no shadows, so they would shine
+            // straight through it into the hall. Only the doorway light below reaches the hall.
+            Light prepLightB = PointLight(prep, "Prep Light B", new Vector3(-0.5f, 3.6f, 1f), prepLightColor, 4f, 4.8f);
+
+            // Doorway light: a spot high in the prep room aimed through the doorway. It casts shadows, so the
+            // hall only gets a beam the shape of the opening, which narrows as the door leaves slide shut.
+            var doorwayGo = new GameObject("Doorway Light (beam into hall)");
+            doorwayGo.transform.SetParent(prep, false);
+            doorwayGo.transform.position = new Vector3(-5f, 3.8f, 0f);
+            doorwayGo.transform.rotation = Quaternion.LookRotation(new Vector3(4.2f, 1.2f, 0f) - doorwayGo.transform.position);
+            Light doorwayLight = doorwayGo.AddComponent<Light>();
+            doorwayLight.type = LightType.Spot;
+            doorwayLight.color = prepLightColor;
+            doorwayLight.intensity = 400f; // far away and grazing the hall floor, so it needs to be strong
+            doorwayLight.range = 30f;
+            doorwayLight.spotAngle = 26f;      // just wider than the doorway
+            doorwayLight.innerSpotAngle = 19f;
+            doorwayLight.shadows = LightShadows.Hard; // the one shadowed light: it's what shapes the beam
 
             // ---------------- Dividing wall (x 4..4.4) with the doorway ----------------
             // Full depth and full hall height, so it closes off both rooms.
@@ -72,27 +94,21 @@ namespace ChapterZero.EditorTools
             // Inside bounds x 4.4..30.4, height 9 (the camera never sees the ceiling), depth z -11..5.
             var hall = RoomShell(null, "Hall", new Vector3(4.4f, 0f, -11f), new Vector3(30.4f, 9f, 5f),
                                  corridorWall, corridorFloor, dark, Side.Left);
-            Box(hall, "Pipe Low", new Vector3(17.4f, 2.6f, 4.85f), new Vector3(26f, 0.15f, 0.15f), dark, false);
-            Box(hall, "Pipe High", new Vector3(17.4f, 3.1f, 4.85f), new Vector3(26f, 0.1f, 0.1f), dark, false);
-            Box(hall, "Pillar 1", new Vector3(12f, 4.5f, 4.5f), new Vector3(0.8f, 9f, 0.8f), corridorWall);
-            Box(hall, "Pillar 2", new Vector3(22f, 4.5f, 4.5f), new Vector3(0.8f, 9f, 0.8f), corridorWall);
-            Box(hall, "Gurney", new Vector3(15f, 0.45f, 1.6f), new Vector3(2f, 0.9f, 0.7f), equipment);
+            // Keep the hall bare: nothing in it that the design didn't ask for.
 
-            // Old tube lights hanging on cables from the (unseen) ceiling.
-            var lights = new GameObject("Hall Lights").transform;
-            float[] lightX = { 7f, 12.5f, 18.5f, 24.5f };
-            var flickers = new FlickerLight[lightX.Length];
-            for (int i = 0; i < lightX.Length; i++)
-            {
-                var tube = Box(lights, "Tube " + (i + 1), new Vector3(lightX[i], 4.2f, 0.5f), new Vector3(1.4f, 0.08f, 0.2f), tubeGlow, false);
-                Box(lights, "Cable " + (i + 1), new Vector3(lightX[i], 6.62f, 0.5f), new Vector3(0.03f, 4.76f, 0.03f), dark, false);
-                Light lamp = PointLight(lights, "Lamp " + (i + 1), new Vector3(lightX[i], 3.95f, 0.3f), new Color(0.85f, 1f, 0.88f), 4f, 8f);
-                var flicker = lamp.gameObject.AddComponent<FlickerLight>();
-                flicker.lamp = lamp;
-                flicker.tube = tube.GetComponent<Renderer>();
-                flicker.faulty = i == 2;
-                flickers[i] = flicker;
-            }
+            // Hall light: no visible lamps. A dim fill that lights the whole room, plus a soft light
+            // around the player. Both stay off until the reveal.
+            var fillGo = new GameObject("Hall Fill Light (dim, no visible source)");
+            // Straight from the camera side: lights the floor and back wall evenly; the side walls
+            // get the ambient light instead, so the left and end walls match.
+            fillGo.transform.rotation = Quaternion.Euler(50f, 0f, 0f);
+            var fill = fillGo.AddComponent<Light>();
+            fill.type = LightType.Directional;
+            fill.color = new Color(0.82f, 0.9f, 0.86f);
+            fill.intensity = 0.25f;
+            fill.shadows = LightShadows.None;
+            var fillFlicker = fillGo.AddComponent<FlickerLight>();
+            fillFlicker.lamp = fill;
 
             // Blood on the hall floor (flat boxes for now; decals later)
             var bloodRoot = new GameObject("Blood").transform;
@@ -106,6 +122,25 @@ namespace ChapterZero.EditorTools
             // ---------------- Characters ----------------
             Transform cameraTarget = CreatePlayer(new Vector3(-6.5f, 0f, 0f), playerMat, dark, out PlaceholderPlayer player);
             player.transform.rotation = Quaternion.LookRotation(Vector3.right);
+
+            // Soft light that travels with the player: just a little brighter than the room around him.
+            // A wide spot above him and toward the camera, aimed at him. It doesn't turn when he turns.
+            var playerLightGo = new GameObject("Player Light");
+            Light playerLight = playerLightGo.AddComponent<Light>();
+            playerLight.type = LightType.Spot;
+            playerLight.color = new Color(1f, 0.97f, 0.92f);
+            playerLight.intensity = 3f;
+            playerLight.range = 9f;
+            playerLight.spotAngle = 90f;
+            playerLight.innerSpotAngle = 20f;
+            playerLight.shadows = LightShadows.None;
+            var follow = playerLightGo.AddComponent<FollowLight>();
+            follow.target = cameraTarget;
+            follow.offset = new Vector3(0f, 3f, -2.5f);
+            playerLightGo.transform.position = cameraTarget.position + follow.offset;
+            playerLightGo.transform.rotation = Quaternion.LookRotation(-follow.offset);
+            var playerLightFlicker = playerLight.gameObject.AddComponent<FlickerLight>();
+            playerLightFlicker.lamp = playerLight;
 
             var scientist = new GameObject("Scientist").transform;
             scientist.position = new Vector3(-0.5f, 0f, 0.9f);
@@ -131,7 +166,7 @@ namespace ChapterZero.EditorTools
             // The camera stops with the dividing wall at the left edge of the screen (and the end wall at the right),
             // easing to a stop and back into motion.
             hallZone.clampLeft = true;
-            hallZone.leftEdgeX = 4.4f;
+            hallZone.leftEdgeX = 2f; // a bit past the wall, so the doorway and its dying light are in view
             hallZone.clampRight = true;
             hallZone.rightEdgeX = 30.4f;
 
@@ -142,8 +177,12 @@ namespace ChapterZero.EditorTools
             seq.scientist = scientist;
             seq.scientistPath = new[] { p1, p2 };
             seq.prepLights = new[] { prepLightA, prepLightB };
+            seq.doorwayLight = doorwayLight;
+            seq.sideCamera = side;
+            seq.hallCameraZone = hallZone;
+            seq.wallX = 4.2f; // middle of the dividing wall
             seq.prepLightPanels = new[] { panelA.GetComponent<Renderer>(), panelB.GetComponent<Renderer>() };
-            seq.corridorLights = flickers;
+            seq.hallLights = new[] { fillFlicker, playerLightFlicker };
             seq.closeTriggerX = 6f;
 
             side.Snap();
@@ -158,31 +197,44 @@ namespace ChapterZero.EditorTools
             root.transform.position = new Vector3(4.2f, 0f, 0f);
             var door = root.AddComponent<SlidingDoor>();
 
-            var panel = new GameObject("Panel").transform;
-            panel.SetParent(root.transform, false);
-            panel.localPosition = new Vector3(0f, 1.2f, 0f);
-            var col = panel.gameObject.AddComponent<BoxCollider>();
-            col.size = new Vector3(0.2f, 2.4f, 2f);
-            var rb = panel.gameObject.AddComponent<Rigidbody>();
-            rb.isKinematic = true; // a moving wall the player can't push
+            // Double door: two 1 m leaves meet in the middle of the 2 m doorway and slide apart
+            // into the wall on each side.
+            Transform front = DoorLeaf(root.transform, "Panel Front", -0.5f, doorMat);
+            Transform back = DoorLeaf(root.transform, "Panel Back", 0.5f, doorMat);
 
-            var mesh = Box(panel, "Mesh", Vector3.zero, new Vector3(0.2f, 2.4f, 2f), doorMat, false);
-            mesh.transform.localPosition = Vector3.zero;
+            // Blood on the corridor side (+X face). Children of the leaves, so it slides with them.
+            BloodMark(front, "Blood Smear", new Vector3(0.105f, -0.2f, 0.2f), new Vector3(0.01f, 0.9f, 0.5f), blood);
+            BloodMark(back, "Blood Hand", new Vector3(0.105f, 0.3f, -0.1f), new Vector3(0.01f, 0.25f, 0.2f), blood);
+            BloodMark(back, "Blood Drip", new Vector3(0.105f, -0.5f, -0.4f), new Vector3(0.01f, 1f, 0.08f), blood);
 
-            // Blood on the corridor side (+X face). Children of the panel, so it slides with the door.
-            Vector3[] pos = { new Vector3(0.105f, -0.2f, -0.3f), new Vector3(0.105f, 0.3f, 0.4f), new Vector3(0.105f, -0.5f, 0.1f) };
-            Vector3[] size = { new Vector3(0.01f, 0.9f, 0.5f), new Vector3(0.01f, 0.25f, 0.2f), new Vector3(0.01f, 1f, 0.08f) };
-            string[] names = { "Smear", "Hand", "Drip" };
-            for (int i = 0; i < pos.Length; i++)
+            door.leaves = new[]
             {
-                var b = Box(panel, "Blood " + names[i], Vector3.zero, size[i], blood, false);
-                b.transform.localPosition = pos[i];
-            }
-
-            door.panel = panel;
-            door.openOffset = new Vector3(0f, 0f, 2.2f);
-            door.moveTime = 1.5f;
+                new SlidingDoor.Leaf { panel = front, openOffset = new Vector3(0f, 0f, -1.05f) },
+                new SlidingDoor.Leaf { panel = back, openOffset = new Vector3(0f, 0f, 1.05f) },
+            };
+            door.openTime = 1.5f;
+            door.closeTime = 4f; // slow, so you watch the light get squeezed out
             return door;
+        }
+
+        static Transform DoorLeaf(Transform root, string name, float z, Material doorMat)
+        {
+            var leaf = new GameObject(name).transform;
+            leaf.SetParent(root, false);
+            leaf.localPosition = new Vector3(0f, 1.2f, z);
+            var col = leaf.gameObject.AddComponent<BoxCollider>();
+            col.size = new Vector3(0.2f, 2.4f, 1f);
+            var rb = leaf.gameObject.AddComponent<Rigidbody>();
+            rb.isKinematic = true; // a moving wall the player can't push
+            var mesh = Box(leaf, "Mesh", Vector3.zero, new Vector3(0.2f, 2.4f, 1f), doorMat, false);
+            mesh.transform.localPosition = Vector3.zero;
+            return leaf;
+        }
+
+        static void BloodMark(Transform leaf, string name, Vector3 localPos, Vector3 size, Material blood)
+        {
+            var b = Box(leaf, name, Vector3.zero, size, blood, false);
+            b.transform.localPosition = localPos;
         }
     }
 }

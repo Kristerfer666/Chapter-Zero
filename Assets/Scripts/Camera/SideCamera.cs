@@ -81,6 +81,20 @@ namespace ChapterZero
 
         public CameraZone ActiveZone => activeZone;
 
+        // Seconds until the current zone blend carries the camera across world X = x.
+        // 0 if no blend is running, or the camera has already passed it (or never will).
+        // The blend eases with SmoothStep, so this solves SmoothStep(t) = how far along x is, for t.
+        public float TimeUntilBlendCrossesX(float x)
+        {
+            if (blendT >= 1f) return 0f;
+            float from = blendFrom.position.x;
+            float to = DesiredPose().position.x;
+            if (Mathf.Abs(to - from) < 0.001f) return 0f;
+            float fraction = Mathf.Clamp01((x - from) / (to - from));
+            float t = 0.5f - Mathf.Sin(Mathf.Asin(1f - 2f * fraction) / 3f); // inverse of SmoothStep
+            return Mathf.Max(0f, (t - blendT) * blendDuration);
+        }
+
         void OnEnable()
         {
             cam = GetComponent<Camera>();

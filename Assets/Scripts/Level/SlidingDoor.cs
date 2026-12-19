@@ -3,18 +3,27 @@ using UnityEngine;
 namespace ChapterZero
 {
     // A door the player can't open. Scripts call Open() / Close() when the story says so.
-    // The "Panel" child slides by openOffset; anything parented to the panel (blood, signs) moves with it.
+    // Each leaf (panel) slides by its own openOffset, so one leaf makes a single sliding door and two leaves
+    // sliding apart make a double door. Anything parented to a panel (blood, signs) moves with it.
     public class SlidingDoor : MonoBehaviour
     {
-        [Tooltip("The moving part. Give it a collider so it blocks the player.")]
-        public Transform panel;
-        [Tooltip("How far the panel slides when fully open (local space).")]
-        public Vector3 openOffset = new Vector3(0f, 0f, 2.2f);
-        [Tooltip("Seconds to open or close fully.")]
-        public float moveTime = 1.5f;
+        [System.Serializable]
+        public class Leaf
+        {
+            [Tooltip("The moving part. Give it a collider so it blocks the player.")]
+            public Transform panel;
+            [Tooltip("How far this panel slides when fully open (local space).")]
+            public Vector3 openOffset;
+            [HideInInspector] public Vector3 closedPosition;
+        }
+
+        public Leaf[] leaves;
+        [Tooltip("Seconds to open fully.")]
+        public float openTime = 1.5f;
+        [Tooltip("Seconds to close fully.")]
+        public float closeTime = 4f;
         public bool startOpen;
 
-        Vector3 closedPosition;
         float openness, goal;
 
         // 0 = closed, 1 = open.
@@ -24,7 +33,7 @@ namespace ChapterZero
 
         void Awake()
         {
-            closedPosition = panel.localPosition;
+            foreach (Leaf leaf in leaves) leaf.closedPosition = leaf.panel.localPosition;
             openness = goal = startOpen ? 1f : 0f;
             Apply();
         }
@@ -35,13 +44,16 @@ namespace ChapterZero
         void Update()
         {
             if (openness == goal) return;
-            openness = Mathf.MoveTowards(openness, goal, Time.deltaTime / Mathf.Max(0.01f, moveTime));
+            float time = goal > openness ? openTime : closeTime;
+            openness = Mathf.MoveTowards(openness, goal, Time.deltaTime / Mathf.Max(0.01f, time));
             Apply();
         }
 
         void Apply()
         {
-            panel.localPosition = closedPosition + openOffset * Mathf.SmoothStep(0f, 1f, openness);
+            float eased = Mathf.SmoothStep(0f, 1f, openness);
+            foreach (Leaf leaf in leaves)
+                leaf.panel.localPosition = leaf.closedPosition + leaf.openOffset * eased;
         }
     }
 }
